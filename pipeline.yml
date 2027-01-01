@@ -1,0 +1,5 @@
+# Settings for this project. The build stage (not built yet) will read them.
+type: web-app          # web-app | python-device | cad
+build: ""
+test: ""
+deploy: manual
