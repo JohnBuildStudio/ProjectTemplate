@@ -1,0 +1,70 @@
+# Run by hand: Actions > setup-check > Run workflow.
+# Creates the labels and reports what is still missing.
+name: setup-check
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the setup
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          failed=0
+          report() { echo "$1"; echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
+          ok()  { report "OK: $1"; }
+          bad() { report "MISSING: $1"; failed=1; }
+
+          if [ -z "$CLAUDE_TOKEN" ]; then
+            bad "secret CLAUDE_CODE_OAUTH_TOKEN is not set"
+          elif [[ "$CLAUDE_TOKEN" =~ [[:space:]] ]]; then
+            bad "the token holds a space or line break; paste it again as one line"
+          elif [[ "$CLAUDE_TOKEN" != sk-ant-oat* ]]; then
+            bad "the secret is not a setup-token (it starts with sk-ant-oat); do not use an API key"
+          else
+            ok "Claude token is set and has the expected shape"
+          fi
+
+          for label in stage:refine needs-human; do
+            if gh label create "$label" --repo "$GITHUB_REPOSITORY" --color 1D76DB --force; then
+              ok "label $label"
+            else
+              bad "could not create label $label"
+            fi
+          done
+
+          rules=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BRANCH" --jq '.[].type') || rules=""
+          for rule in pull_request non_fast_forward deletion; do
+            if grep -qx "$rule" <<<"$rules"; then
+              ok "$BRANCH has the rule $rule"
+            else
+              bad "$BRANCH lacks the rule $rule; import setup/ruleset-main.json"
+            fi
+          done
+
+          for f in CLAUDE.md docs/principles/design.md docs/principles/ux.md \
+                   docs/principles/nfr.md .github/prompts/refine.md .github/workflows/refine.yml; do
+            if [ -s "$f" ]; then ok "file $f"; else bad "file $f"; fi
+          done
+
+          if grep -q 'FILL IN' CLAUDE.md docs/principles/nfr.md; then
+            report "NOTE: CLAUDE.md or nfr.md still says FILL IN (expected in the template itself)"
+          fi
+
+          exit "$failed"
