@@ -1,0 +1,3 @@
+# Project files Claude may read when refining a wish, one path per line.
+# Keep them public and small (about 16 KB in total is used). Example:
+# data.json

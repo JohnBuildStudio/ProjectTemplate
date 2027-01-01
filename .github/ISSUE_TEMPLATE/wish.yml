@@ -1,0 +1,19 @@
+name: Wish
+description: One small thing you want
+title: "Wish: "
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What do you want?
+      description: One feature. This repository is public, so no private details.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why, and for whom?
+  - type: textarea
+    id: never
+    attributes:
+      label: What must never happen?
